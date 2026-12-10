@@ -1,0 +1,13 @@
+# Entorno y cachés
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Datos personales y estado local
+data/respuestas.md
+data/registro.sqlite
+data/capturas/

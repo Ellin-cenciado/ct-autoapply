@@ -1,0 +1,62 @@
+from pathlib import Path
+
+import pytest
+
+from ct_autoapply.config import Config
+from ct_autoapply.perfil import Perfil, Resultado, normalizar
+
+PREGUNTAS = {
+    "¿Contás con disponibilidad para trabajar de lunes a viernes de 16 a 00 hs?": "Sí",
+    "¿Contás con manejo avanzado de idioma inglés como para poder conversar con usuarios?": "Sí",
+    "¿Contás con experiencia en el rubro de telefonía móvil? Por Ejemplo Claro": "No",
+    "¿Cuál es tu zona de residencia?": "Río Tercero, Córdoba",
+    "¿Cuál es tu remuneración bruta pretendida?": "$400.000",
+    "¿Contás con titulo secundario completo? Es Excluyente": "Secundario completo, recibido con una Tecnicatura de Técnico en Electrónica.",
+    "¿Contás con experiencia en manejo de ticketera y resolución de incidentes?": "Sí",
+}
+
+
+@pytest.fixture(scope="module")
+def perfil() -> Perfil:
+    return Perfil(Config().ruta_respuestas)
+
+
+def test_normalizar_quita_tildes_y_signos():
+    assert normalizar("¿Contás con telefonía móvil?") == "contas con telefonia movil"
+
+
+@pytest.mark.parametrize("pregunta,esperada", PREGUNTAS.items())
+def test_cada_pregunta_conocida_tiene_una_unica_respuesta(perfil, pregunta, esperada):
+    coincidencia = perfil.buscar_pregunta(pregunta)
+    assert coincidencia.resultado is Resultado.OK
+    assert coincidencia.entradas[0].respuesta == esperada
+
+
+def test_pregunta_desconocida_no_se_responde_sola(perfil):
+    coincidencia = perfil.buscar_pregunta("¿Tenés experiencia con Kubernetes?")
+    assert coincidencia.resultado is Resultado.SIN_COINCIDENCIA
+
+
+def test_zona_y_remuneracion_se_revisan_cada_vez(perfil):
+    zona = perfil.buscar_pregunta("¿Cuál es tu zona de residencia?").entradas[0]
+    remuneracion = perfil.buscar_pregunta("¿Cuál es tu remuneración bruta pretendida?").entradas[0]
+    assert zona.revisar_cada_vez
+    assert remuneracion.revisar_cada_vez
+
+
+def test_datos_de_perfil_se_leen(perfil):
+    assert perfil.dato("Ubicación") == "Río Tercero, Córdoba"
+    assert perfil.dato("Correo") == "javierbenitez850@gmail.com"
+
+
+def test_pregunta_con_alias_compartidos_es_ambigua(tmp_path: Path):
+    md = tmp_path / "r.md"
+    md.write_text(
+        "## Preguntas filtro\n\n"
+        "### A\n- alias: idioma\n- respuesta: Sí\n\n"
+        "### B\n- alias: idioma\n- respuesta: No\n",
+        encoding="utf-8",
+    )
+    coincidencia = Perfil(md).buscar_pregunta("¿Hablás idioma inglés?")
+    assert coincidencia.resultado is Resultado.AMBIGUA
+    assert len(coincidencia.entradas) == 2
