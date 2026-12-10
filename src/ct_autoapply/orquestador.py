@@ -80,6 +80,11 @@ def _responder_preguntas(page: Page, perfil: Perfil, cfg: Config) -> None:
 def _confirmar_envio(page: Page, oi: str, titulo: str, cfg: Config, registro: Registro, obtener) -> None:
     if not s.boton_enviar_cv(page).count():
         raise RuntimeError("El botón Enviar mi CV no está visible: quedan preguntas sin responder")
+    cvs = kq.curricula_visibles(page)
+    if cvs:
+        print(f"\nCurrículum que se adjuntará: {', '.join(cvs)}")
+    else:
+        print("\nNo se pudo leer el nombre del currículum en pantalla.")
     if _pedir("\nPreguntas completas. Escribe ENVIAR para enviar mi CV: ") != "ENVIAR":
         registro.fijar(oi, titulo, "revision", "Preguntas completas, envío no confirmado")
         raise Salir("Envío no confirmado")

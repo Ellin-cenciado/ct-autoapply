@@ -60,3 +60,11 @@ def test_pregunta_con_alias_compartidos_es_ambigua(tmp_path: Path):
     coincidencia = Perfil(md).buscar_pregunta("¿Hablás idioma inglés?")
     assert coincidencia.resultado is Resultado.AMBIGUA
     assert len(coincidencia.entradas) == 2
+
+
+def test_puesto_corto_quita_codigo_ref():
+    from ct_autoapply.perfil import puesto_corto
+
+    assert puesto_corto("REF 1066: Desarrollador Backend") == "Desarrollador Backend"
+    assert puesto_corto("Mesa de Ayuda SSR / Córdoba / 09 a 18 hs") == "Mesa de Ayuda SSR"
+    assert puesto_corto("Analista de Datos - Córdoba") == "Analista de Datos"

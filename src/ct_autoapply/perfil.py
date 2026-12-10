@@ -8,7 +8,8 @@ SECCION_PREGUNTAS = "Preguntas filtro"
 
 
 def puesto_corto(titulo: str) -> str:
-    return re.split(r"\s+/\s+| – | - ", titulo, maxsplit=1)[0].strip()
+    corto = re.split(r"\s+/\s+| – | - ", titulo, maxsplit=1)[0].strip()
+    return re.sub(r"^REF\s*\d+\s*:\s*", "", corto, flags=re.IGNORECASE)
 
 
 def normalizar(texto: str) -> str:

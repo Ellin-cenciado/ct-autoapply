@@ -91,3 +91,28 @@ def responder_texto(page: Page, valor: str, cfg: Config) -> None:
     escribir(campo, valor, cfg)
     campo.press("Enter")
     time.sleep(3)
+
+
+LEER_CV = """
+() => {
+  const vistos = new Set();
+  const salida = [];
+  document.querySelectorAll('span, div, p, a, li, strong, b').forEach(e => {
+    if (e.children.length || e.offsetParent === null) return;
+    const t = e.textContent.trim();
+    if (t.length > 120 || !/\\.pdf$/i.test(t)) return;
+    if (vistos.has(t)) return;
+    vistos.add(t);
+    salida.push(t);
+  });
+  return salida.slice(0, 5);
+}
+"""
+
+
+def curricula_visibles(page: Page) -> list[str]:
+    """Nombres de CV que muestra el formulario, para avisar antes de enviar."""
+    try:
+        return page.evaluate(LEER_CV)
+    except Exception:
+        return []
