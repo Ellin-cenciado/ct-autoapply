@@ -77,7 +77,9 @@ def _responder_preguntas(page: Page, perfil: Perfil, cfg: Config) -> None:
             kq.responder_texto(page, valor, cfg)
 
 
-def _confirmar_envio(page: Page, oi: str, titulo: str, cfg: Config, registro: Registro, obtener) -> None:
+def _confirmar_envio(
+    page: Page, oi: str, titulo: str, perfil: Perfil, cfg: Config, registro: Registro, obtener
+) -> None:
     if not s.boton_enviar_cv(page).count():
         raise RuntimeError("El botón Enviar mi CV no está visible: quedan preguntas sin responder")
     cvs = kq.curricula_visibles(page)
@@ -85,6 +87,12 @@ def _confirmar_envio(page: Page, oi: str, titulo: str, cfg: Config, registro: Re
         print(f"\nCurrículum que se adjuntará: {', '.join(cvs)}")
     else:
         print("\nNo se pudo leer el nombre del currículum en pantalla.")
+    esperado = perfil.cv_esperado(titulo)
+    if esperado and esperado not in cvs:
+        print(f"⚠ Según tu archivo corresponde {esperado}, pero el formulario muestra otro.")
+        if _pedir("  Escribe OTRO para enviar igual, o ENTER para detener: ") != "OTRO":
+            registro.fijar(oi, titulo, "revision", "Currículum distinto al esperado; envío detenido")
+            raise Salir("Envío detenido: currículum distinto al esperado")
     if _pedir("\nPreguntas completas. Escribe ENVIAR para enviar mi CV: ") != "ENVIAR":
         registro.fijar(oi, titulo, "revision", "Preguntas completas, envío no confirmado")
         raise Salir("Envío no confirmado")
@@ -144,6 +152,8 @@ def procesar(sesion: Sesion, oi: str, cfg: Config, perfil: Perfil, registro: Reg
     if registro.postulada_con_titulo(oferta.titulo):
         print("⚠ Ya tienes una postulación con este mismo título (posible duplicado).")
     print("\nCarta previa:\n" + perfil.carta_previa(oferta.titulo))
+    cv = perfil.cv_esperado(oferta.titulo)
+    print(f"Currículum esperado: {cv}" if cv else "Currículum esperado: sin regla para este título")
     if cfg.modo_simulacion:
         print("Modo simulación: no se pide aprobación ni se hace clic en Postularme.")
         return
@@ -158,7 +168,7 @@ def procesar(sesion: Sesion, oi: str, cfg: Config, perfil: Perfil, registro: Reg
     print(f"Postulación: {resultado.estado} — {resultado.nota}")
     if resultado.estado == "revision":
         _responder_preguntas(page, perfil, cfg)
-        _confirmar_envio(page, oi, oferta.titulo, cfg, registro, obtener)
+        _confirmar_envio(page, oi, oferta.titulo, perfil, cfg, registro, obtener)
     if registro.estado(oi) in ESTADOS_POSTULADA:
         _adjuntar_carta(page, oi, oferta.titulo, perfil, cfg, registro, obtener)
 

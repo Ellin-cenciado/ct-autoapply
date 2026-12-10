@@ -19,6 +19,12 @@ def normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", solo_letras).strip()
 
 
+def para_coincidir(texto: str) -> str:
+    """Texto normalizado sin comas ni puntos, para comparar palabras completas."""
+    limpio = normalizar(texto).replace(",", " ").replace(".", " ")
+    return f" {' '.join(limpio.split())} "
+
+
 @dataclass
 class Entrada:
     titulo: str
@@ -90,8 +96,27 @@ class Perfil:
         ]
         return "\n\n".join(parrafos)
 
+    def cv_esperado(self, titulo: str) -> str | None:
+        """Currículum que corresponde según el título, o None si no hay regla clara."""
+        texto = para_coincidir(titulo)
+        puntajes: list[tuple[int, str]] = []
+        for entrada in self.entradas:
+            if entrada.seccion != "Currículums":
+                continue
+            archivo = entrada.campos.get("archivo", "")
+            if not archivo:
+                continue
+            puntaje = sum(1 for alias in entrada.alias if f" {alias} " in texto)
+            if puntaje:
+                puntajes.append((puntaje, archivo))
+        if not puntajes:
+            return None
+        mejor = max(p for p, _ in puntajes)
+        candidatos = {archivo for p, archivo in puntajes if p == mejor}
+        return candidatos.pop() if len(candidatos) == 1 else None
+
     def buscar_pregunta(self, texto_pregunta: str) -> Coincidencia:
-        texto = f" {normalizar(texto_pregunta)} "
+        texto = para_coincidir(texto_pregunta)
         puntajes: list[tuple[int, Entrada]] = []
         for entrada in self.entradas:
             if entrada.seccion != SECCION_PREGUNTAS:

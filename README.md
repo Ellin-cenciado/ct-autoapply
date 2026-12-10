@@ -49,8 +49,12 @@ python3 -m venv .venv
 
 ## Archivos
 
-- `data/respuestas.md`: perfil, respuestas filtro curadas y párrafos de la carta.
-  Las entradas con `revisar_cada_vez: si` o sin coincidencia se preguntan en la terminal.
+- `data/respuestas.md`: perfil, respuestas filtro curadas, regla de currículum y
+  párrafos de la carta. Las entradas con `revisar_cada_vez: si` o sin coincidencia
+  se preguntan en la terminal.
+- Currículum: antes de `ENVIAR` se muestra el archivo que adjuntará el sitio. Si no
+  coincide con la regla del título (español para soporte, inglés para desarrollo),
+  el envío se detiene salvo que escribas `OTRO`.
 - `data/registro.sqlite`: estado de cada oferta
   (`revision`, `omitida`, `enviada`, `confirmada`, `carta_adjunta`, `fallida`)
   y fecha de envío. `pendientes` muestra `[estado]` junto a las ofertas ya registradas.

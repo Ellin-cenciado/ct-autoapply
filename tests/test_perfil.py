@@ -68,3 +68,38 @@ def test_puesto_corto_quita_codigo_ref():
     assert puesto_corto("REF 1066: Desarrollador Backend") == "Desarrollador Backend"
     assert puesto_corto("Mesa de Ayuda SSR / Córdoba / 09 a 18 hs") == "Mesa de Ayuda SSR"
     assert puesto_corto("Analista de Datos - Córdoba") == "Analista de Datos"
+
+
+def test_curriculum_esperado_segun_titulo(tmp_path: Path):
+    md = tmp_path / "r.md"
+    md.write_text(
+        "## Currículums\n\n"
+        "### Español / soporte\n- archivo: soporte.pdf\n- alias: soporte, mesa de ayuda\n\n"
+        "### Inglés / desarrollo\n- archivo: resume.pdf\n- alias: desarrollo, backend\n",
+        encoding="utf-8",
+    )
+    perfil = Perfil(md)
+
+    assert perfil.cv_esperado("Mesa de Ayuda SSR") == "soporte.pdf"
+    assert perfil.cv_esperado("Desarrollador Backend") == "resume.pdf"
+    assert perfil.cv_esperado("Vendedor de autos") is None
+
+
+def test_curriculum_ambiguo_no_aplica_regla(tmp_path: Path):
+    md = tmp_path / "r.md"
+    md.write_text(
+        "## Currículums\n\n"
+        "### A\n- archivo: a.pdf\n- alias: soporte\n\n"
+        "### B\n- archivo: b.pdf\n- alias: soporte\n",
+        encoding="utf-8",
+    )
+    assert Perfil(md).cv_esperado("Soporte técnico") is None
+
+
+def test_la_puntuacion_no_rompe_la_coincidencia(perfil):
+    from ct_autoapply.perfil import Resultado
+
+    # La coma pegada a la palabra no debe impedir el emparejamiento.
+    coincidencia = perfil.buscar_pregunta("¿Cuál es tu remuneración, bruta pretendida?")
+    assert coincidencia.resultado is Resultado.OK
+    assert "remuneracion" in coincidencia.entradas[0].alias

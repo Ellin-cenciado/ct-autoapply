@@ -49,7 +49,19 @@ Formato de cada entrada (`### Titulo`):
 - nota: ejemplo
 
 ## Currículums
-- Principal: curriculum.pdf (ruta: /ruta/al/curriculum.pdf)
+
+Cada entrada define el archivo que corresponde según palabras del título.
+Si el título coincide con dos reglas por igual, no se aplica ninguna y solo se avisa.
+
+### Español / soporte
+- archivo: Curriculum_08-07-26_Foto.pdf
+- ruta: /ruta/al/curriculum.pdf
+- alias: soporte, mesa de ayuda, help desk, service desk
+
+### Inglés / desarrollo
+- archivo: Javier_Benitez_Resume_EN.pdf
+- ruta: /ruta/al/resume.pdf
+- alias: desarrollo, developer, frontend, backend, software
 
 ## Carta base
 - Idioma: español.
