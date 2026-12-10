@@ -64,3 +64,17 @@ python3 -m venv .venv
 ```
 .venv/bin/python -m pytest -q
 ```
+
+## Repositorio local
+
+Este repositorio es exclusivamente local: no tiene remoto y no se publica.
+`data/respuestas.md`, `data/registro.sqlite` y `.venv/` están en `.gitignore`.
+
+El hook `.githooks/pre-commit` corre las pruebas antes de cada commit y lo
+cancela si fallan. Se activa una sola vez con:
+
+```
+git config core.hooksPath .githooks
+```
+
+Para saltearlo en un caso puntual: `git commit --no-verify`.

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Corre las pruebas antes de cada commit y cancela si fallan.
+# Se instala con: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if [ -x .venv/bin/python ]; then
+    PY=.venv/bin/python
+else
+    PY=python3
+fi
+
+echo "Pruebas antes del commit..."
+if ! "$PY" -m pytest -q; then
+    echo
+    echo "Pruebas fallidas: commit cancelado."
+    echo "Para commitear igual (no recomendado): git commit --no-verify"
+    exit 1
+fi
