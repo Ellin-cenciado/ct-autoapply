@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ESTADOS = (
@@ -13,6 +13,20 @@ ESTADOS = (
     "omitida",
 )
 ESTADOS_POSTULADA = ("enviada", "carta_adjunta", "confirmada")
+
+
+def rango_dia_local(ahora: datetime | None = None) -> tuple[str, str]:
+    """Inicio y fin del día local (Argentina), expresados en UTC ISO.
+
+    Así el tope se reinicia a medianoche local y no a las 21:00.
+    """
+    referencia = ahora or datetime.now().astimezone()
+    inicio = referencia.replace(hour=0, minute=0, second=0, microsecond=0)
+    fin = inicio + timedelta(days=1)
+    return (
+        inicio.astimezone(timezone.utc).isoformat(timespec="seconds"),
+        fin.astimezone(timezone.utc).isoformat(timespec="seconds"),
+    )
 
 
 class Registro:
@@ -60,13 +74,13 @@ class Registro:
         self.con.commit()
 
     def enviadas_hoy(self) -> int:
-        """Cuenta por fecha de envío, no por la última actualización del estado."""
-        hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        """Cuenta por fecha de envío (día local), no por la última actualización."""
+        inicio, fin = rango_dia_local()
         marcas = ",".join("?" for _ in ESTADOS_POSTULADA)
         fila = self.con.execute(
             f"SELECT COUNT(*) FROM postulaciones WHERE estado IN ({marcas}) "
-            "AND COALESCE(postulada_en, actualizado) LIKE ?",
-            (*ESTADOS_POSTULADA, f"{hoy}%"),
+            "AND COALESCE(postulada_en, actualizado) >= ? AND COALESCE(postulada_en, actualizado) < ?",
+            (*ESTADOS_POSTULADA, inicio, fin),
         ).fetchone()
         return fila[0]
 

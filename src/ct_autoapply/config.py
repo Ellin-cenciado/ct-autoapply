@@ -17,7 +17,7 @@ class Config:
         "frontend",
     )
     ubicacion: str = "Córdoba"
-    max_postulaciones: int = 3  # por día (cuenta fechas UTC del registro)
+    max_postulaciones: int = 3  # por día, reinicia a medianoche local
     modo_simulacion: bool = True  # el modo real se activa con --real en la CLI
     retardo_accion: tuple[float, float] = (0.8, 2.5)
     retardo_tecla: tuple[float, float] = (0.04, 0.14)

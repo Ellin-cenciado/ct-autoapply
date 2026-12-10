@@ -42,7 +42,8 @@ python3 -m venv .venv
 - `ENVIAR` es el único valor que hace clic en "Enviar mi CV".
 - El registro (`data/registro.sqlite`) evita repetir ofertas y aplica el tope diario
   (`max_postulaciones` en `config.py` o `--max N`, por defecto 3). El tope cuenta
-  la fecha en que se envió la postulación, no la última actualización del estado.
+  la fecha en que se envió la postulación y se reinicia a medianoche local,
+  no a las 21:00 (las fechas internas se guardan en UTC).
 - La simulación no consume ni respeta el tope: no envía nada.
 - Avisa si ya existe una postulación con el mismo título (posibles duplicados).
 - Nunca inicia sesión ni resuelve captchas: si la sesión caduca, se detiene.

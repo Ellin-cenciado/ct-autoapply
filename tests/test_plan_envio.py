@@ -161,3 +161,34 @@ def test_simulacion_no_consume_el_tope(tmp_path):
         assert cupo_restante(simulacion, registro) == 3
     finally:
         registro.cerrar()
+
+
+def test_el_tope_se_reinicia_a_medianoche_local():
+    from datetime import datetime, timedelta, timezone
+
+    from ct_autoapply.registro import rango_dia_local
+
+    art = timezone(timedelta(hours=-3))
+    inicio, fin = rango_dia_local(datetime(2026, 12, 10, 23, 30, tzinfo=art))
+
+    # 10/12 00:00 ART = 10/12 03:00 UTC; 11/12 00:00 ART = 11/12 03:00 UTC
+    assert inicio == "2026-12-10T03:00:00+00:00"
+    assert fin == "2026-12-11T03:00:00+00:00"
+
+
+def test_una_postulacion_de_las_23_cuenta_ese_dia(registro):
+    from datetime import datetime, timedelta, timezone
+
+    from ct_autoapply.registro import rango_dia_local
+
+    _, fin = rango_dia_local()
+    sello = (datetime.fromisoformat(fin) - timedelta(hours=1)).astimezone(timezone.utc)
+
+    registro.fijar("A", "A", "enviada")
+    registro.con.execute(
+        "UPDATE postulaciones SET postulada_en = ? WHERE oi = 'A'",
+        (sello.isoformat(timespec="seconds"),),
+    )
+    registro.con.commit()
+
+    assert registro.enviadas_hoy() == 1
