@@ -15,16 +15,22 @@ def _obtener(sesion):
 
 
 def cmd_pendientes(args, cfg: Config) -> int:
-    with sync_playwright() as p:
-        sesion = conectar(p, cfg.cdp_url)
-        verificar_sesion(sesion)
-        for termino in args.termino:
-            ofertas = listado.buscar(sesion.listado, termino, cfg)
-            pendientes = [o for o in ofertas if not o.postulada]
-            print(f"\n[{termino}] {len(pendientes)} pendientes de {len(ofertas)}")
-            for oferta in pendientes:
-                print(f"  {oferta.oi}  {oferta.titulo[:90]}")
-    return 0
+    registro = Registro(cfg.ruta_registro)
+    try:
+        with sync_playwright() as p:
+            sesion = conectar(p, cfg.cdp_url)
+            verificar_sesion(sesion)
+            for termino in args.termino:
+                ofertas = listado.buscar(sesion.listado, termino, cfg)
+                pendientes = [o for o in ofertas if not o.postulada]
+                print(f"\n[{termino}] {len(pendientes)} pendientes de {len(ofertas)}")
+                for oferta in pendientes:
+                    estado = registro.estado(oferta.oi)
+                    marca = f"  [{estado}]" if estado else ""
+                    print(f"  {oferta.oi}  {oferta.titulo[:90]}{marca}")
+        return 0
+    finally:
+        registro.cerrar()
 
 
 def cmd_postular(args, cfg: Config) -> int:
@@ -79,11 +85,24 @@ def main(argv: list[str] | None = None) -> int:
             action="store_true",
             help="Desactiva el modo simulación y permite clics reales (requiere confirmación por oferta)",
         )
+        subparser.add_argument(
+            "--max",
+            type=int,
+            metavar="N",
+            help="Tope de postulaciones por día (por defecto 3)",
+        )
 
     args = parser.parse_args(argv)
-    cfg = Config(modo_simulacion=not args.real)
+    opciones: dict = {"modo_simulacion": not args.real}
+    if args.max is not None:
+        if args.max < 0:
+            parser.error("--max no puede ser negativo")
+        opciones["max_postulaciones"] = args.max
+    cfg = Config(**opciones)
     if args.real:
-        print("⚠ Modo REAL activo: se pedirá confirmación antes de cada envío.")
+        print(f"⚠ Modo REAL activo: tope de {cfg.max_postulaciones} por día, confirmación antes de cada envío.")
+    else:
+        print("Modo simulación: no se envía nada. Usa --real para postular de verdad.")
     if args.comando == "pendientes":
         return cmd_pendientes(args, cfg)
     if args.comando == "ejecutar":

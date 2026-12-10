@@ -103,3 +103,61 @@ def test_permite_envio_aprobado_dentro_del_tope(registro):
 def test_estado_invalido_se_rechaza(registro):
     with pytest.raises(ValueError):
         registro.fijar("A", "A", "inventado")
+
+
+def test_el_tope_cuenta_la_fecha_de_envio_no_la_ultima_actualizacion(registro):
+    registro.fijar("A", "A", "enviada")
+    registro.con.execute(
+        "UPDATE postulaciones SET postulada_en = '2020-01-01T00:00:00+00:00' WHERE oi = 'A'"
+    )
+    registro.con.commit()
+
+    assert registro.enviadas_hoy() == 0
+
+    registro.fijar("A", "A", "carta_adjunta")
+    assert registro.enviadas_hoy() == 0
+    assert registro.estado("A") == "carta_adjunta"
+
+
+def test_una_oferta_en_revision_no_consume_cupo(registro):
+    registro.fijar("A", "A", "revision", "preguntas pendientes")
+
+    assert registro.enviadas_hoy() == 0
+
+
+def test_migra_una_base_sin_columna_postulada_en(tmp_path):
+    import sqlite3
+
+    ruta = tmp_path / "vieja.sqlite"
+    con = sqlite3.connect(ruta)
+    con.execute(
+        "CREATE TABLE postulaciones (oi TEXT PRIMARY KEY, titulo TEXT, estado TEXT NOT NULL, "
+        "actualizado TEXT NOT NULL, nota TEXT)"
+    )
+    con.execute("INSERT INTO postulaciones VALUES ('A', 'A', 'enviada', '2020-01-01T00:00:00+00:00', '')")
+    con.commit()
+    con.close()
+
+    registro = Registro(ruta)
+    try:
+        assert registro.enviadas_hoy() == 0
+        assert registro.estado("A") == "enviada"
+    finally:
+        registro.cerrar()
+
+
+def test_simulacion_no_consume_el_tope(tmp_path):
+    from ct_autoapply.orquestador import cupo_restante
+
+    registro = Registro(tmp_path / "reg.sqlite")
+    try:
+        for i in range(3):
+            registro.fijar(f"O{i}", "Oferta", "carta_adjunta")
+
+        real = Config(modo_simulacion=False, max_postulaciones=3)
+        simulacion = Config(modo_simulacion=True, max_postulaciones=3)
+
+        assert cupo_restante(real, registro) == 0
+        assert cupo_restante(simulacion, registro) == 3
+    finally:
+        registro.cerrar()

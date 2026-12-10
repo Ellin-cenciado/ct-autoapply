@@ -25,6 +25,13 @@ def omitir_por_estado(estado: str | None) -> bool:
     return estado == "omitida" or estado in ESTADOS_POSTULADA
 
 
+def cupo_restante(cfg: Config, registro: Registro) -> int:
+    """En simulación no hay envíos, así que el tope diario no aplica."""
+    if cfg.modo_simulacion:
+        return cfg.max_postulaciones
+    return cfg.max_postulaciones - registro.enviadas_hoy()
+
+
 def _obtener(sesion: Sesion):
     return lambda url: sesion.contexto.request.get(url, timeout=30000).text()
 
@@ -161,14 +168,15 @@ def ejecutar(terminos: list[str], cfg: Config) -> None:
             sesion = conectar(p, cfg.cdp_url)
             verificar_sesion(sesion)
             for termino in terminos:
-                cupo = cfg.max_postulaciones - registro.enviadas_hoy()
+                cupo = cupo_restante(cfg, registro)
                 if cupo <= 0:
                     print(f"Tope diario de {cfg.max_postulaciones} alcanzado.")
                     return
                 pendientes = [o for o in listado.buscar(sesion.listado, termino, cfg) if not o.postulada]
-                print(f"\n[{termino}] {len(pendientes)} pendientes. Cupo restante hoy: {cupo}")
+                etiqueta = "simulación, sin tope" if cfg.modo_simulacion else f"cupo restante hoy: {cupo}"
+                print(f"\n[{termino}] {len(pendientes)} pendientes ({etiqueta})")
                 for oferta in pendientes:
-                    if cfg.max_postulaciones - registro.enviadas_hoy() <= 0:
+                    if cupo_restante(cfg, registro) <= 0:
                         print("Tope diario alcanzado.")
                         return
                     if omitir_por_estado(registro.estado(oferta.oi)):

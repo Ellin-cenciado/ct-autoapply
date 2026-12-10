@@ -30,6 +30,9 @@ python3 -m venv .venv
 
 # Modo real: pide APROBAR por oferta y ENVIAR antes de "Enviar mi CV"
 .venv/bin/python -m ct_autoapply ejecutar --real "mesa de ayuda"
+
+# Cambiar el tope diario solo para esta corrida
+.venv/bin/python -m ct_autoapply ejecutar --real --max 5 "backend"
 ```
 
 ## Reglas de seguridad
@@ -38,7 +41,9 @@ python3 -m venv .venv
 - `APROBAR` es el único valor que hace clic en "Postularme".
 - `ENVIAR` es el único valor que hace clic en "Enviar mi CV".
 - El registro (`data/registro.sqlite`) evita repetir ofertas y aplica el tope diario
-  (`max_postulaciones` en `config.py`, por defecto 3).
+  (`max_postulaciones` en `config.py` o `--max N`, por defecto 3). El tope cuenta
+  la fecha en que se envió la postulación, no la última actualización del estado.
+- La simulación no consume ni respeta el tope: no envía nada.
 - Avisa si ya existe una postulación con el mismo título (posibles duplicados).
 - Nunca inicia sesión ni resuelve captchas: si la sesión caduca, se detiene.
 
@@ -47,7 +52,8 @@ python3 -m venv .venv
 - `data/respuestas.md`: perfil, respuestas filtro curadas y párrafos de la carta.
   Las entradas con `revisar_cada_vez: si` o sin coincidencia se preguntan en la terminal.
 - `data/registro.sqlite`: estado de cada oferta
-  (`revision`, `omitida`, `enviada`, `confirmada`, `carta_adjunta`, `fallida`).
+  (`revision`, `omitida`, `enviada`, `confirmada`, `carta_adjunta`, `fallida`)
+  y fecha de envío. `pendientes` muestra `[estado]` junto a las ofertas ya registradas.
 
 ## Flujo por oferta
 
