@@ -22,18 +22,19 @@ class Detalle:
 
 def abrir(page: Page, oi: str, cfg: Config) -> Detalle:
     tarjeta = s.tarjeta_oferta(page, oi)
-    titulo = tarjeta.locator("a.js-o-link").inner_text().strip()
+    enlace = s.enlace_titulo(tarjeta)
+    titulo = enlace.inner_text().strip()
     esperar_sin_overlay(page)
     pausa(cfg)
-    tarjeta.locator("a.js-o-link").click()
+    enlace.click()
 
-    panel = page.locator(f'[data-offers-grid-detail-container] [data-href-offer-apply*="oi={oi}"]')
+    panel = s.panel_postularme(page, oi)
     try:
         panel.first.wait_for(state="attached", timeout=15000)
     except Exception as error:
         raise DetalleNoCarga(f"El panel de la oferta {oi} no cargó") from error
 
-    descripcion = s.detalle_oferta(page).locator("[description-offer]").first.inner_text().strip()
+    descripcion = s.descripcion_oferta(page).inner_text().strip()
     return Detalle(
         oi=oi,
         titulo=titulo,

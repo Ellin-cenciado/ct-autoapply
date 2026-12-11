@@ -2,23 +2,77 @@ from pathlib import Path
 
 import pytest
 
-from ct_autoapply.config import Config
 from ct_autoapply.perfil import Perfil, Resultado, normalizar
+
+FIXTURE = """# Respuestas de prueba
+
+## Perfil
+- Nombre: Nombre Apellido
+- Correo: correo@ejemplo.com
+- Ubicación: Ciudad, Provincia
+- Idiomas: Español (nativo), Inglés (avanzado)
+
+## Preguntas filtro
+
+### Disponibilidad lunes a viernes de 16 a 00 hs
+- alias: disponibilidad, lunes, viernes, 16 a 00, horario
+- tipo: si_no
+- respuesta: Sí
+- revisar_cada_vez: no
+
+### Manejo avanzado de inglés para conversar con usuarios
+- alias: ingles, idioma, conversar, usuarios
+- tipo: si_no
+- respuesta: Sí
+- revisar_cada_vez: no
+
+### Experiencia en telefonía móvil (Claro)
+- alias: telefonia, movil, claro
+- tipo: si_no
+- respuesta: No
+- revisar_cada_vez: no
+
+### Zona de residencia
+- alias: zona, residencia, residis, vivis
+- tipo: texto
+- respuesta: Ciudad, Provincia
+- revisar_cada_vez: si
+
+### Remuneración bruta pretendida
+- alias: remuneracion, pretendida, salario, sueldo
+- tipo: texto
+- respuesta: $100.000
+- revisar_cada_vez: si
+
+### Título secundario completo
+- alias: secundario, titulo, excluyente
+- tipo: texto
+- respuesta: Secundario completo.
+- revisar_cada_vez: no
+
+### Experiencia en manejo de ticketera y resolución de incidentes
+- alias: ticketera, incidentes, resolucion
+- tipo: si_no
+- respuesta: Sí
+- revisar_cada_vez: no
+"""
 
 PREGUNTAS = {
     "¿Contás con disponibilidad para trabajar de lunes a viernes de 16 a 00 hs?": "Sí",
     "¿Contás con manejo avanzado de idioma inglés como para poder conversar con usuarios?": "Sí",
     "¿Contás con experiencia en el rubro de telefonía móvil? Por Ejemplo Claro": "No",
-    "¿Cuál es tu zona de residencia?": "Río Tercero, Córdoba",
-    "¿Cuál es tu remuneración bruta pretendida?": "$400.000",
-    "¿Contás con titulo secundario completo? Es Excluyente": "Secundario completo, recibido con una Tecnicatura de Técnico en Electrónica.",
+    "¿Cuál es tu zona de residencia?": "Ciudad, Provincia",
+    "¿Cuál es tu remuneración bruta pretendida?": "$100.000",
+    "¿Contás con titulo secundario completo? Es Excluyente": "Secundario completo.",
     "¿Contás con experiencia en manejo de ticketera y resolución de incidentes?": "Sí",
 }
 
 
 @pytest.fixture(scope="module")
-def perfil() -> Perfil:
-    return Perfil(Config().ruta_respuestas)
+def perfil(tmp_path_factory) -> Perfil:
+    ruta = tmp_path_factory.mktemp("perfil") / "respuestas.md"
+    ruta.write_text(FIXTURE, encoding="utf-8")
+    return Perfil(ruta)
 
 
 def test_normalizar_quita_tildes_y_signos():
@@ -45,8 +99,8 @@ def test_zona_y_remuneracion_se_revisan_cada_vez(perfil):
 
 
 def test_datos_de_perfil_se_leen(perfil):
-    assert perfil.dato("Ubicación") == "Río Tercero, Córdoba"
-    assert perfil.dato("Correo") == "javierbenitez850@gmail.com"
+    assert perfil.dato("Ubicación") == "Ciudad, Provincia"
+    assert perfil.dato("Correo") == "correo@ejemplo.com"
 
 
 def test_pregunta_con_alias_compartidos_es_ambigua(tmp_path: Path):

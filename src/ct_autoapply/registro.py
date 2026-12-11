@@ -73,6 +73,11 @@ class Registro:
         )
         self.con.commit()
 
+    def anotar(self, oi: str, nota: str) -> None:
+        """Actualiza solo la nota; conserva el estado y la fecha de postulación."""
+        self.con.execute("UPDATE postulaciones SET nota = ? WHERE oi = ?", (nota, oi))
+        self.con.commit()
+
     def enviadas_hoy(self) -> int:
         """Cuenta por fecha de envío (día local), no por la última actualización."""
         inicio, fin = rango_dia_local()

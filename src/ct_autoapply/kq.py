@@ -3,35 +3,14 @@ from dataclasses import dataclass
 
 from playwright.sync_api import Page
 
+from . import selectores as s
 from .config import Config
 from .humano import escribir
 from .perfil import Perfil, Resultado, normalizar
 
-TEXTAREA = 'textarea[placeholder="Escribe tu respuesta aquí"]'
 
-LEER_PREGUNTAS = """
-() => Array.from(document.querySelectorAll('*'))
-  .filter(e => e.children.length === 0 && e.offsetParent !== null)
-  .filter(e => !e.closest('[data-kq-answer-ia]'))
-  .map(e => e.textContent.trim())
-  .filter(t => t.startsWith('¿') && t.includes('?'))
-"""
-
-LEER_GRUPOS = """
-() => {
-  const grupos = {};
-  const orden = [];
-  document.querySelectorAll('input[type=radio]').forEach(i => {
-    const etiqueta = i.closest('label') || i.parentElement;
-    if (!etiqueta.offsetParent) return;
-    if (!grupos[i.name]) { grupos[i.name] = {name: i.name, opciones: [], checked: false}; orden.push(i.name); }
-    const texto = etiqueta.innerText.trim();
-    grupos[i.name].opciones.push(texto);
-    if (i.checked) grupos[i.name].checked = true;
-  });
-  return orden.map(n => grupos[n]);
-}
-"""
+class RespuestaNoPosible(RuntimeError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -42,16 +21,33 @@ class Turno:
 
 
 def pregunta_actual(page: Page) -> Turno | None:
-    preguntas = page.evaluate(LEER_PREGUNTAS)
-    grupos = [g for g in page.evaluate(LEER_GRUPOS) if not g["checked"]]
+    preguntas = page.evaluate(s.JS_PREGUNTAS)
+    grupos = [g for g in page.evaluate(s.JS_GRUPOS_RADIO) if not g["checked"]]
     if not preguntas:
         return None
     ultima = preguntas[-1]
     if grupos:
         return Turno(ultima, "si_no", tuple(grupos[0]["opciones"]))
-    if page.locator(TEXTAREA).count() and page.locator(TEXTAREA).first.is_visible():
+    campo = s.campo_texto_pregunta(page)
+    if campo.count() and campo.first.is_visible() and campo.first.is_enabled():
         return Turno(ultima, "texto", ())
     return None
+
+
+def leer_sugerencia(page: Page) -> str | None:
+    """Texto de la "Respuesta generada con IA", o None si no hay sugerencia."""
+    try:
+        texto = page.evaluate(s.JS_SUGERENCIA)
+    except Exception:
+        return None
+    if not texto or not str(texto).strip():
+        return None
+    return str(texto).strip()
+
+
+def opcion_valida(valor: str, opciones: tuple[str, ...]) -> str | None:
+    buscado = normalizar(valor)
+    return next((o for o in opciones if normalizar(o) == buscado), None)
 
 
 @dataclass(frozen=True)
@@ -78,41 +74,30 @@ def decidir(perfil: Perfil, turno: Turno) -> Decision:
 
 
 def responder_si_no(page: Page, valor: str, cfg: Config) -> None:
-    grupo = next(g for g in page.evaluate(LEER_GRUPOS) if not g["checked"])
-    objetivo = normalizar(valor)
-    indice = next(i for i, texto in enumerate(grupo["opciones"]) if normalizar(texto) == objetivo)
-    radios = page.locator(f'label:has(input[name="{grupo["name"]}"])')
-    radios.nth(indice).click()
+    pendientes = [g for g in page.evaluate(s.JS_GRUPOS_RADIO) if not g["checked"]]
+    if not pendientes:
+        raise RespuestaNoPosible("No hay una pregunta de opciones pendiente")
+    grupo = pendientes[0]
+    opcion = opcion_valida(valor, tuple(grupo["opciones"]))
+    if opcion is None:
+        raise RespuestaNoPosible(f"'{valor}' no es una opción de {grupo['opciones']}")
+    indice = grupo["opciones"].index(opcion)
+    s.radio_opcion(page, grupo["name"]).nth(indice).click()
     time.sleep(1.5)
 
 
 def responder_texto(page: Page, valor: str, cfg: Config) -> None:
-    campo = page.locator(TEXTAREA).first
+    campo = s.campo_texto_pregunta(page).first
+    if not campo.is_enabled():
+        raise RespuestaNoPosible("El campo de texto está deshabilitado")
     escribir(campo, valor, cfg)
     campo.press("Enter")
     time.sleep(3)
 
 
-LEER_CV = """
-() => {
-  const vistos = new Set();
-  const salida = [];
-  document.querySelectorAll('span, div, p, a, li, strong, b').forEach(e => {
-    if (e.children.length || e.offsetParent === null) return;
-    const t = e.textContent.trim();
-    if (t.length > 120 || !/\\.pdf$/i.test(t)) return;
-    if (vistos.has(t)) return;
-    vistos.add(t);
-    salida.push(t);
-  });
-  return salida.slice(0, 5);
-}
-"""
-
-
 def curricula_visibles(page: Page) -> list[str]:
     """Nombres de CV que muestra el formulario, para avisar antes de enviar."""
     try:
-        return page.evaluate(LEER_CV)
+        return page.evaluate(s.JS_CURRICULUMS)
     except Exception:
         return []

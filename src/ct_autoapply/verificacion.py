@@ -3,11 +3,11 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
+from .selectores import BLOQUE_MATCH, OI_EN_AVISO
+
 URL_MATCH = "https://candidato.ar.computrabajo.com/candidate/match/"
 ESTADO_POSTULADO = "Postulado"
 
-BLOQUE = re.compile(r'data-match="([0-9A-F]{32})"')
-OI_EN_AVISO = re.compile(r'data-shortcut-see-offer="[^"]*-([0-9A-F]{32})"')
 TITULO = re.compile(r"<h1[^>]*>(.*?)</h1>", re.S)
 ESTADO = re.compile(r'<p class="fc_link[^"]*">(.*?)</p>', re.S)
 
@@ -25,7 +25,7 @@ def url_pagina(numero: int) -> str:
 
 
 def parsear(html: str) -> list[Postulacion]:
-    marcas = list(BLOQUE.finditer(html))
+    marcas = list(BLOQUE_MATCH.finditer(html))
     resultado = []
     for indice, marca in enumerate(marcas):
         fin = marcas[indice + 1].start() if indice + 1 < len(marcas) else len(html)

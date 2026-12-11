@@ -51,6 +51,27 @@ def test_decidir_pregunta_si_la_opcion_no_coincide():
     assert not decidir(perfil, turno).responder
 
 
+def test_pregunta_repetida_no_se_responde_otra_vez():
+    from ct_autoapply.orquestador import pregunta_repetida
+
+    turno = Turno("¿Tenés experiencia con Kubernetes?", "si_no", SI_NO)
+    assert not pregunta_repetida(turno, set())
+    assert pregunta_repetida(turno, {turno.pregunta})
+    assert not pregunta_repetida(None, {turno.pregunta})
+
+
+def test_anotar_conserva_el_estado(tmp_path):
+    reg = Registro(tmp_path / "r.sqlite")
+    try:
+        reg.fijar("A", "Mesa de Ayuda", "confirmada", "Verificada en candidato/match")
+        reg.anotar("A", "Sin carta adjunta")
+        assert reg.estado("A") == "confirmada"
+        nota = reg.con.execute("SELECT nota FROM postulaciones WHERE oi = 'A'").fetchone()[0]
+        assert nota == "Sin carta adjunta"
+    finally:
+        reg.cerrar()
+
+
 def test_omite_solo_lo_ya_decidido():
     from ct_autoapply.orquestador import omitir_por_estado
 
@@ -73,3 +94,17 @@ def test_detecta_postulacion_previa_con_mismo_titulo(tmp_path):
         assert not reg.postulada_con_titulo("Otro puesto")
     finally:
         reg.cerrar()
+
+
+def test_opcion_valida_ignora_tildes():
+    from ct_autoapply.kq import opcion_valida
+
+    assert opcion_valida("Si", ("Sí", "No")) == "Sí"
+    assert opcion_valida("sí", ("Si", "No")) == "Si"
+    assert opcion_valida("Tal vez", ("Sí", "No")) is None
+
+
+def test_respuesta_no_posible_es_error_controlado():
+    from ct_autoapply.kq import RespuestaNoPosible
+
+    assert issubclass(RespuestaNoPosible, RuntimeError)

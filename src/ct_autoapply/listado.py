@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from playwright.sync_api import Page, TimeoutError
 
+from . import selectores as s
 from .config import Config
 from .humano import pausa
 from .perfil import normalizar
@@ -16,15 +17,6 @@ class OfertaResumen:
     postulada: bool
 
 
-LEER_TARJETAS = """
-() => Array.from(document.querySelectorAll('[data-offers-grid-offer-item-container]')).map(e => ({
-    oi: e.dataset.id,
-    titulo: (e.querySelector('a.js-o-link')?.innerText || '').trim(),
-    postulada: Array.from(e.querySelectorAll('[applied-offer-tag]')).some(t => t.offsetParent !== null),
-}))
-"""
-
-
 def url_busqueda(termino: str, ubicacion: str) -> str:
     slug = normalizar(termino).replace(" ", "-")
     lugar = normalizar(ubicacion).replace(" ", "-")
@@ -35,9 +27,7 @@ def buscar(page: Page, termino: str, cfg: Config) -> list[OfertaResumen]:
     pausa(cfg)
     page.goto(url_busqueda(termino, cfg.ubicacion), wait_until="domcontentloaded")
     try:
-        page.locator("[data-offers-grid-offer-item-container]").first.wait_for(
-            state="attached", timeout=15000
-        )
+        s.contenedor_tarjetas(page).first.wait_for(state="attached", timeout=15000)
         page.wait_for_load_state("networkidle", timeout=15000)
     except TimeoutError:
         return []
@@ -45,7 +35,7 @@ def buscar(page: Page, termino: str, cfg: Config) -> list[OfertaResumen]:
 
 
 def ofertas(page: Page) -> list[OfertaResumen]:
-    filas = page.evaluate(LEER_TARJETAS)
+    filas = page.evaluate(s.JS_TARJETAS)
     vistas: set[str] = set()
     resultado = []
     for fila in filas:

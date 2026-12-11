@@ -2,6 +2,7 @@
 .venv/
 __pycache__/
 *.pyc
+*.pyo
 *.egg-info/
 .pytest_cache/
 build/
@@ -9,5 +10,17 @@ dist/
 
 # Datos personales y estado local
 data/respuestas.md
+data/perfil.md
 data/registro.sqlite
+data/*.sqlite
+data/*.sqlite3
+data/*.pdf
 data/capturas/
+
+# Bases locales y credenciales
+*.sqlite
+*.sqlite3
+.env
+.env.*
+*.pem
+*.key

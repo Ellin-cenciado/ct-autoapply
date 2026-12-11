@@ -16,6 +16,8 @@ class Config:
         "backend",
         "frontend",
     )
+    palabras_soporte: tuple[str, ...] = ("soporte", "mesa de ayuda", "help desk", "service desk")
+    palabras_desarrollo: tuple[str, ...] = ("desarrollador", "software", "backend", "frontend")
     ubicacion: str = "Córdoba"
     max_postulaciones: int = 3  # por día, reinicia a medianoche local
     modo_simulacion: bool = True  # el modo real se activa con --real en la CLI
@@ -24,5 +26,8 @@ class Config:
     retencion_capturas_dias: int = 7
     cdp_url: str = "http://localhost:9222"
     ruta_respuestas: Path = RAIZ / "data" / "respuestas.md"
+    ruta_perfil: Path = RAIZ / "data" / "perfil.md"
+    ollama_url: str = "http://127.0.0.1:11434"
+    modelo_local: str = "qwen3.5:9b"
     dir_capturas: Path = RAIZ / "data" / "capturas"
     ruta_registro: Path = RAIZ / "data" / "registro.sqlite"

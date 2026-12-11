@@ -1,7 +1,7 @@
 import pytest
 
 from ct_autoapply.config import Config
-from ct_autoapply.envio import EnvioBloqueado, permitir_envio
+from ct_autoapply.envio import EnvioBloqueado, permitir_envio, verificar_tope_y_modo
 from ct_autoapply.perfil import Perfil
 from ct_autoapply.plan import Pregunta, planificar
 from ct_autoapply.registro import Registro
@@ -9,10 +9,31 @@ from ct_autoapply.revision import enmascarar, resumen
 
 SI_NO = ("Sí", "No")
 
+FIXTURE = """## Preguntas filtro
+
+### Disponibilidad lunes a viernes de 16 a 00 hs
+- alias: disponibilidad, lunes, viernes, horario
+- tipo: si_no
+- respuesta: Sí
+
+### Experiencia en telefonía móvil (Claro)
+- alias: telefonia, movil, claro
+- tipo: si_no
+- respuesta: No
+
+### Zona de residencia
+- alias: zona, residencia
+- tipo: texto
+- respuesta: Ciudad, Provincia
+- revisar_cada_vez: si
+"""
+
 
 @pytest.fixture
-def perfil():
-    return Perfil(Config().ruta_respuestas)
+def perfil(tmp_path):
+    ruta = tmp_path / "respuestas.md"
+    ruta.write_text(FIXTURE, encoding="utf-8")
+    return Perfil(ruta)
 
 
 def test_planifica_respuestas_si_no_con_la_opcion_exacta(perfil):
@@ -43,7 +64,7 @@ def test_respuestas_que_cambian_se_marcan_para_revisar(perfil):
     zona = Pregunta("¿Cuál es tu zona de residencia?", "texto")
     plan = planificar(perfil, [zona])
     assert plan.respuestas[0].revisar is True
-    assert plan.respuestas[0].valor == "Río Tercero, Córdoba"
+    assert plan.respuestas[0].valor == "Ciudad, Provincia"
 
 
 def test_resumen_muestra_pendientes_y_marca_revision(perfil):
@@ -56,7 +77,7 @@ def test_resumen_muestra_pendientes_y_marca_revision(perfil):
 
 
 def test_enmascarar_oculta_datos_sensibles():
-    assert enmascarar("Río Tercero y $400.000", ["Río Tercero", "$400.000"]) == "••• y •••"
+    assert enmascarar("Ciudad y $100.000", ["Ciudad", "$100.000"]) == "••• y •••"
 
 
 @pytest.fixture
@@ -98,6 +119,24 @@ def test_permite_envio_aprobado_dentro_del_tope(registro):
     cfg = Config(modo_simulacion=False, max_postulaciones=3)
     registro.fijar("A", "A", "enviada")
     permitir_envio(cfg, registro, "B", aprobada=True)
+
+
+def test_verificar_tope_y_modo_permite_seguir_en_revision(registro):
+    cfg = Config(modo_simulacion=False, max_postulaciones=2)
+    registro.fijar("X", "Oferta", "revision")
+    verificar_tope_y_modo(cfg, registro)
+
+
+def test_verificar_tope_y_modo_bloquea_simulacion(registro):
+    with pytest.raises(EnvioBloqueado, match="simulación"):
+        verificar_tope_y_modo(Config(modo_simulacion=True), registro)
+
+
+def test_verificar_tope_y_modo_respeta_el_tope(registro):
+    cfg = Config(modo_simulacion=False, max_postulaciones=1)
+    registro.fijar("A", "A", "enviada")
+    with pytest.raises(EnvioBloqueado, match="Tope"):
+        verificar_tope_y_modo(cfg, registro)
 
 
 def test_estado_invalido_se_rechaza(registro):

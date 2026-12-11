@@ -89,3 +89,21 @@ git config core.hooksPath .githooks
 ```
 
 Para saltearlo en un caso puntual: `git commit --no-verify`.
+
+## Modelo local (Ollama)
+
+El modelo corre con Ollama en la misma máquina, como servicio systemd
+(`ollama.service`) bajo el usuario `ollama`.
+
+- Modelos en disco: `OLLAMA_MODELS=/mnt/500GB/Models`, definido en
+  `/etc/systemd/system/ollama.service.d/override.conf`. Al cambiar la ruta hay que
+  recargar el servicio: `sudo systemctl daemon-reload && sudo systemctl restart ollama`.
+- Modelo usado: `qwen3.5:9b` (~6.5 GB), ya descargado en `/mnt/500GB/Models`.
+- `/mnt/500GB` es un volumen NTFS (`/dev/sdb2`, ntfs-3g en `/etc/fstab`). Si Windows
+  quedó hibernado o con inicio rápido, el volumen monta en solo lectura y Ollama no
+  puede escribir. Hay que apagar Windows por completo (`shutdown /s /t 0`) y
+  desactivar el inicio rápido en las opciones de energía.
+- Riesgo: el override fija `OLLAMA_HOST=0.0.0.0:11434`, así que la API queda
+  accesible desde la red local sin autenticación. Lo recomendable es
+  `OLLAMA_HOST=127.0.0.1:11434`; no se cambió todavía porque falta la aprobación
+  del usuario.
