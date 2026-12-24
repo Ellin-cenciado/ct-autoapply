@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Test de Inglés</title>
+</head>
+<body>
+  <h1>Test de Inglés</h1>
+  <p>¡Bienvenid@ Javier!</p>
+  <p>Estás a punto de empezar el test.</p>
+  <p>Tiempo máximo: 60 minutos</p>
+  <form id="form" action="/candidate/quiz/starttestbytime" method="post">
+    <input type="hidden" id="TestSettings_IdEncrypted" name="TestSettings.IdEncrypted" value="ABC">
+    <a class="b_primary w_100r" onclick="document.getElementById('form').submit()">¡Empezar ahora!</a>
+  </form>
+</body>
+</html>

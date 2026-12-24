@@ -8,9 +8,15 @@ from ct_autoapply.modelo import (
     ClienteOllama,
     ErrorModelo,
     construir_prompt,
+    construir_prompt_limpieza,
+    construir_prompt_respuesta,
     hechos_como_texto,
+    limpiar_respuesta,
     parsear_propuesta,
+    parsear_propuesta_respuesta,
+    parsear_respuesta_limpia,
     proponer_carta,
+    proponer_respuesta,
 )
 
 
@@ -42,8 +48,35 @@ def test_generar_devuelve_el_campo_response_y_envia_think_false():
     assert cuerpo["model"] == "qwen3.5:9b"
     assert cuerpo["stream"] is False
     assert cuerpo["think"] is False
-    assert cuerpo["options"] == {"temperature": 0, "num_predict": 1200}
+    assert cuerpo["options"] == {
+        "temperature": 0,
+        "num_predict": 1200,
+        "num_ctx": 16384,
+    }
     assert capturado["peticion"].full_url == "http://127.0.0.1:11434/api/generate"
+
+
+def test_generar_http_error_incluye_el_mensaje_de_ollama():
+    import io
+
+    error = urllib.error.HTTPError(
+        "http://127.0.0.1:11434/api/generate",
+        400,
+        "Bad Request",
+        {},
+        io.BytesIO(
+            json.dumps({"error": "the prompt is longer than the context length"}).encode(
+                "utf-8"
+            )
+        ),
+    )
+
+    def abrir(_peticion, timeout):
+        raise error
+
+    cliente = ClienteOllama("http://127.0.0.1:11434", "qwen3.5:9b", abrir=abrir)
+    with pytest.raises(ErrorModelo, match="context length"):
+        cliente.generar("un prompt")
 
 
 def test_generar_error_del_json_lanza_error_modelo():
@@ -150,6 +183,7 @@ def test_construir_prompt_incluye_oferta_y_exige_solo_json():
     assert "SOLO" in prompt
     assert '"carta"' in prompt and '"ids"' in prompt
     assert "Desarrollador web" in prompt
+    assert "Usá la CARTA PLANTILLA como base" in prompt
 
 
 PERFIL = """# Perfil
@@ -183,15 +217,33 @@ def test_hechos_como_texto_devuelve_solo_comun_mas_el_rol(tmp_path: Path):
     assert "DEV-01" not in texto
 
 
-def test_hechos_como_texto_sin_rol_devuelve_solo_comun(tmp_path: Path):
+def test_hechos_como_texto_sin_rol_devuelve_todos_los_hechos(tmp_path: Path):
     ruta = tmp_path / "perfil.md"
     ruta.write_text(PERFIL, encoding="utf-8")
 
     texto = hechos_como_texto(ruta, None)
 
     assert "DAT-01" in texto
-    assert "SOP-01" not in texto
-    assert "DEV-01" not in texto
+    assert "SOP-01" in texto
+    assert "DEV-01" in texto
+
+
+def test_construir_prompt_incluye_plantilla_y_adaptacion_a_la_oferta():
+    prompt = construir_prompt(
+        descripcion_oferta="Buscamos vendedor con atención al público y manejo de caja.",
+        titulo="Vendedor/a de Salón",
+        rol=None,
+        perfil_hechos="**EXP-01** Atención a usuarios.",
+        reglas="No inventar.",
+        respuestas="Disponibilidad full time.",
+        carta_plantilla="Me dirijo a ustedes para postularme al puesto de Vendedor/a de Salón.",
+    )
+    assert "CARTA PLANTILLA" in prompt
+    assert "postularme al puesto de Vendedor/a de Salón" in prompt
+    assert "Buscamos vendedor con atención al público" in prompt
+    assert "sin clasificar" in prompt
+    assert "habilidades transferibles" in prompt
+    assert "No la copies literalmente" in prompt
 
 
 def test_con_firma_agrega_la_firma_si_falta():
@@ -269,3 +321,185 @@ def test_proponer_carta_reintenta_si_no_cita_ids_validos():
     assert len(cliente.prompts) == 2
     assert "IDs permitidos" in cliente.prompts[1]
     assert propuesta.ids == ("EXP-01",)
+
+
+def test_construir_prompt_respuesta_pide_rol_de_candidato_y_respuesta_especifica():
+    prompt = construir_prompt_respuesta(
+        "¿Qué habilidades te caracterizan?",
+        "texto",
+        (),
+        "Soporte IT",
+        "Se requiere soporte a usuarios.",
+        "soporte",
+        "**SOP-01** Diagnóstico y reparación. **SOP-03** Orientación al usuario.",
+        "",
+    )
+    assert "Sos Javier Benitez" in prompt
+    assert "primera persona" in prompt
+    assert "No des una presentación genérica" in prompt
+    assert "¿Qué habilidades te caracterizan?" in prompt
+    assert "habilidades concretas" in prompt
+
+
+def test_construir_prompt_respuesta_incluye_pregunta_opciones_y_abstencion():
+    prompt = construir_prompt_respuesta(
+        "¿Tenés experiencia en mesa de ayuda?",
+        "si_no",
+        ("Sí", "No"),
+        "Soporte IT",
+        "Se requiere mesa de ayuda.",
+        "soporte",
+        "**EXP-01** Experiencia en soporte.",
+        "## Currículums\n- archivo: CV.pdf\n",
+    )
+
+    assert "¿Tenés experiencia en mesa de ayuda?" in prompt
+    assert '"Sí"' in prompt and '"No"' in prompt
+    assert "CV.pdf" not in prompt
+    assert "ids" in prompt.lower()
+    assert "EXP-01" in prompt
+
+
+def test_parsear_propuesta_respuesta_acepta_abstencion():
+    propuesta = parsear_propuesta_respuesta('{"respuesta": "", "ids": []}')
+    assert propuesta.respuesta == ""
+    assert propuesta.ids == ()
+
+
+def test_proponer_respuesta_texto_valida_ids_y_numeros():
+    cliente = _ClienteGuion(
+        [json.dumps({"respuesta": "Reparo 6 equipos por semana.", "ids": ["EXP-01"]})]
+    )
+
+    propuesta = proponer_respuesta(
+        cliente,
+        "¿Qué hacés en el taller?",
+        "texto",
+        (),
+        "Soporte IT",
+        "Se requiere soporte.",
+        "soporte",
+        "**EXP-01** Reparo 6 equipos por semana.",
+        "",
+    )
+
+    assert propuesta is not None
+    assert propuesta.respuesta == "Reparo 6 equipos por semana."
+    assert propuesta.ids == ("EXP-01",)
+
+
+def test_proponer_respuesta_si_no_normaliza_la_opcion():
+    cliente = _ClienteGuion([json.dumps({"respuesta": "Si", "ids": ["EXP-01"]})])
+
+    propuesta = proponer_respuesta(
+        cliente,
+        "¿Tenés experiencia en soporte?",
+        "si_no",
+        ("Sí", "No"),
+        "Soporte IT",
+        "Se requiere soporte.",
+        "soporte",
+        "**EXP-01** Experiencia en soporte.",
+        "",
+    )
+
+    assert propuesta is not None
+    assert propuesta.respuesta == "Sí"
+
+
+def test_proponer_respuesta_se_abstiene_sin_respaldo():
+    cliente = _ClienteGuion([json.dumps({"respuesta": "", "ids": []})])
+
+    propuesta = proponer_respuesta(
+        cliente,
+        "¿Tenés experiencia con Kubernetes?",
+        "si_no",
+        ("Sí", "No"),
+        "Soporte IT",
+        "Se requiere soporte.",
+        "soporte",
+        "**EXP-01** Experiencia en soporte.",
+        "",
+    )
+
+    assert propuesta is None
+    assert len(cliente.prompts) == 1
+
+
+def test_proponer_respuesta_corrige_ids_y_numeros_no_respaldados():
+    cliente = _ClienteGuion(
+        [
+            json.dumps({"respuesta": "Trabajo con 999 equipos.", "ids": ["ID-1"]}),
+            json.dumps({"respuesta": "Trabajo con 6 equipos.", "ids": ["EXP-01"]}),
+        ]
+    )
+
+    propuesta = proponer_respuesta(
+        cliente,
+        "¿Con cuántos equipos trabajás?",
+        "texto",
+        (),
+        "Soporte IT",
+        "Se requiere soporte.",
+        "soporte",
+        "**EXP-01** Trabajo con 6 equipos.",
+        "",
+    )
+
+    assert propuesta is not None
+    assert propuesta.ids == ("EXP-01",)
+    assert "999" not in propuesta.respuesta
+    assert len(cliente.prompts) == 2
+    assert "IDs permitidos" in cliente.prompts[1]
+
+
+def test_construir_prompt_limpieza_incluye_respuesta_pregunta_y_opciones():
+    prompt = construir_prompt_limpieza(
+        "si, tengo experiencia", "¿Tenés experiencia en soporte?", "si_no", ("Sí", "No"), "Soporte IT"
+    )
+    assert "si, tengo experiencia" in prompt
+    assert "¿Tenés experiencia en soporte?" in prompt
+    assert '"Sí"' in prompt and '"No"' in prompt
+    assert "No agregues hechos" in prompt
+    assert "JSON" in prompt
+
+
+def test_parsear_respuesta_limpia_extrae_el_texto():
+    assert parsear_respuesta_limpia('```json\n{"respuesta": " Texto limpio. "}\n```') == "Texto limpio."
+    with pytest.raises(ErrorModelo):
+        parsear_respuesta_limpia('{"respuesta": ""}')
+    with pytest.raises(ErrorModelo):
+        parsear_respuesta_limpia("sin json")
+
+
+def test_limpiar_respuesta_normaliza_opcion_si_no():
+    cliente = _ClienteGuion([json.dumps({"respuesta": "si"})])
+    limpia = limpiar_respuesta(
+        cliente, "si", "¿Tenés experiencia?", "si_no", ("Sí", "No"), "Soporte IT"
+    )
+    assert limpia == "Sí"
+
+
+def test_limpiar_respuesta_rechaza_numeros_inventados_y_reintenta():
+    cliente = _ClienteGuion(
+        [
+            json.dumps({"respuesta": "Trabajo con 99 equipos por semana."}),
+            json.dumps({"respuesta": "Trabajo con 6 equipos por semana."}),
+        ]
+    )
+    limpia = limpiar_respuesta(
+        cliente, "trabajo con 6 equipos por semana", "¿Cuántos equipos?", "texto", ()
+    )
+    assert limpia == "Trabajo con 6 equipos por semana."
+    assert len(cliente.prompts) == 2
+    assert "ATENCIÓN" in cliente.prompts[1]
+
+
+def test_limpiar_respuesta_devuelve_none_si_no_logra_limpiar():
+    cliente = _ClienteGuion(
+        [
+            json.dumps({"respuesta": "Opción inválida"}),
+            json.dumps({"respuesta": "Otra opción inválida"}),
+        ]
+    )
+    assert limpiar_respuesta(cliente, "si", "¿Tenés experiencia?", "si_no", ("Sí", "No")) is None

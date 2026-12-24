@@ -1,9 +1,18 @@
+from pathlib import Path
+
 from ct_autoapply.config import Config
 from ct_autoapply.kq import Turno, decidir
 from ct_autoapply.perfil import Perfil
 from ct_autoapply.registro import Registro
 
 SI_NO = ("Sí", "No")
+
+
+def _perfil() -> Perfil:
+    ruta = Config().ruta_respuestas
+    if not ruta.exists():
+        ruta = Path(__file__).resolve().parents[1] / "data" / "respuestas.example.md"
+    return Perfil(ruta)
 
 
 def test_puesto_corto_quita_sufijos_de_la_oferta():
@@ -16,7 +25,7 @@ def test_puesto_corto_quita_sufijos_de_la_oferta():
 
 
 def test_carta_previa_reemplaza_puesto_y_firma():
-    perfil = Perfil(Config().ruta_respuestas)
+    perfil = _perfil()
     carta = perfil.carta_previa("Mesa de Ayuda X")
     assert "puesto de Mesa de Ayuda X en Córdoba" in carta
     assert "{puesto}" not in carta
@@ -25,14 +34,14 @@ def test_carta_previa_reemplaza_puesto_y_firma():
 
 
 def test_decidir_responde_si_coincide_y_no_requiere_revision():
-    perfil = Perfil(Config().ruta_respuestas)
+    perfil = _perfil()
     turno = Turno("¿Contás con disponibilidad para trabajar de lunes a viernes de 16 a 00 hs?", "si_no", SI_NO)
     decision = decidir(perfil, turno)
     assert decision.responder and decision.valor == "Sí"
 
 
 def test_decidir_pregunta_si_requiere_revision():
-    perfil = Perfil(Config().ruta_respuestas)
+    perfil = _perfil()
     turno = Turno("¿Cuál es tu zona de residencia?", "texto")
     decision = decidir(perfil, turno)
     assert not decision.responder
@@ -40,13 +49,13 @@ def test_decidir_pregunta_si_requiere_revision():
 
 
 def test_decidir_pregunta_si_no_hay_respuesta():
-    perfil = Perfil(Config().ruta_respuestas)
+    perfil = _perfil()
     turno = Turno("¿Tenés experiencia con Kubernetes?", "si_no", SI_NO)
     assert not decidir(perfil, turno).responder
 
 
 def test_decidir_pregunta_si_la_opcion_no_coincide():
-    perfil = Perfil(Config().ruta_respuestas)
+    perfil = _perfil()
     turno = Turno("¿Contás con disponibilidad para trabajar de lunes a viernes de 16 a 00 hs?", "si_no", ("Tal vez", "Quizás"))
     assert not decidir(perfil, turno).responder
 
@@ -108,3 +117,56 @@ def test_respuesta_no_posible_es_error_controlado():
     from ct_autoapply.kq import RespuestaNoPosible
 
     assert issubclass(RespuestaNoPosible, RuntimeError)
+
+
+def test_ejecutar_recorre_todas_las_paginas(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from ct_autoapply import listado, orquestador
+    from ct_autoapply.config import Config
+
+    respuestas = tmp_path / "respuestas.md"
+    respuestas.write_text("## Preguntas filtro\n", encoding="utf-8")
+    cfg = Config(
+        modo_simulacion=True,
+        ruta_respuestas=respuestas,
+        ruta_registro=tmp_path / "reg.sqlite",
+    )
+    paginas = {
+        1: [listado.OfertaResumen("A", "A", False), listado.OfertaResumen("B", "B", False)],
+        2: [listado.OfertaResumen("C", "C", False)],
+    }
+    estado = {"pagina": 0}
+
+    def falso_buscar(page, termino, cfg_arg, pagina=1):
+        estado["pagina"] = pagina
+        return paginas.get(pagina, [])
+
+    monkeypatch.setattr(orquestador.listado, "buscar", falso_buscar)
+    monkeypatch.setattr(orquestador.listado, "hay_siguiente", lambda page: estado["pagina"] < 2)
+    monkeypatch.setattr(
+        orquestador,
+        "conectar",
+        lambda p, url: SimpleNamespace(listado=object(), contexto=object()),
+    )
+    monkeypatch.setattr(orquestador, "verificar_sesion", lambda sesion: None)
+    procesadas = []
+    monkeypatch.setattr(
+        orquestador,
+        "procesar",
+        lambda sesion, oi, cfg_arg, perfil, registro: procesadas.append(oi),
+    )
+    monkeypatch.setattr(orquestador, "pausa", lambda *args, **kwargs: None)
+
+    class _FakeCM:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr("playwright.sync_api.sync_playwright", lambda: _FakeCM())
+
+    orquestador.ejecutar(["IT"], cfg)
+
+    assert procesadas == ["A", "B", "C"]

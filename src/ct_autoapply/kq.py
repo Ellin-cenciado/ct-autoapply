@@ -20,18 +20,22 @@ class Turno:
     opciones: tuple[str, ...] = ()
 
 
+def misma_pregunta(a: str, b: str) -> bool:
+    """Compara preguntas tolerando cambios menores de espacios, tildes o texto agregado."""
+    normal_a = normalizar(a)
+    normal_b = normalizar(b)
+    if not normal_a or not normal_b:
+        return False
+    return normal_a == normal_b or normal_a in normal_b or normal_b in normal_a
+
+
 def pregunta_actual(page: Page) -> Turno | None:
-    preguntas = page.evaluate(s.JS_PREGUNTAS)
-    grupos = [g for g in page.evaluate(s.JS_GRUPOS_RADIO) if not g["checked"]]
-    if not preguntas:
+    datos = page.evaluate(s.JS_PREGUNTA_ACTUAL)
+    if not datos or not datos.get("pregunta"):
         return None
-    ultima = preguntas[-1]
-    if grupos:
-        return Turno(ultima, "si_no", tuple(grupos[0]["opciones"]))
-    campo = s.campo_texto_pregunta(page)
-    if campo.count() and campo.first.is_visible() and campo.first.is_enabled():
-        return Turno(ultima, "texto", ())
-    return None
+    tipo = datos.get("tipo") or "texto"
+    opciones = tuple(datos.get("opciones") or ()) if tipo == "si_no" else ()
+    return Turno(str(datos["pregunta"]).strip(), tipo, opciones)
 
 
 def leer_sugerencia(page: Page) -> str | None:
@@ -64,6 +68,9 @@ def decidir(perfil: Perfil, turno: Turno) -> Decision:
     entrada = coincidencia.entradas[0]
     if entrada.revisar_cada_vez:
         return Decision(False, None, "Marcada para revisar cada vez")
+    tipo_entrada = (entrada.campos.get("tipo") or "").strip().lower()
+    if turno.tipo == "texto" and tipo_entrada == "si_no":
+        return Decision(False, None, "La entrada del archivo es de Sí/No y la pregunta pide texto")
     valor = entrada.respuesta
     if turno.tipo == "si_no":
         opcion = next((o for o in turno.opciones if normalizar(o) == normalizar(valor)), None)

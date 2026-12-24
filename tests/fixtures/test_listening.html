@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Test de Inglés</title>
+</head>
+<body>
+  <h1>Test Inglés</h1>
+  <form id="LevelForm" action="/candidate/quiz/nextpage" method="post">
+    <div class="w_70">
+      <p class="mb20 fs16">Listening PART 1</p>
+      <audio controls name="media" controlslist="nodownload">
+        <source src="https://ii.ct-stc.com/MediaQuiz/170228_025.mp3" type="audio/mp3">
+      </audio>
+      <div class="field_radio">
+        <label class="fs16">What is the name of the person talking?</label>
+        <div class="group" data-item-answer="2">
+          <label class="radio"><input name="P1" type="radio" value="O1"><span>Simon</span></label>
+          <label class="radio"><input name="P1" type="radio" value="O2"><span>Julia Portelli</span></label>
+          <label class="radio"><input name="P1" type="radio" value="O3"><span>Samantha</span></label>
+        </div>
+      </div>
+      <input id="btnNext" type="button" value="Siguiente" onclick="levelQuiz.InvalidForm();">
+    </div>
+  </form>
+</body>
+</html>

@@ -157,3 +157,51 @@ def test_la_puntuacion_no_rompe_la_coincidencia(perfil):
     coincidencia = perfil.buscar_pregunta("¿Cuál es tu remuneración, bruta pretendida?")
     assert coincidencia.resultado is Resultado.OK
     assert "remuneracion" in coincidencia.entradas[0].alias
+
+
+def test_alias_debil_solo_no_alcanza_para_responder(perfil):
+    coincidencia = perfil.buscar_pregunta("¿Trabajás con usuarios?")
+    assert coincidencia.resultado is Resultado.SIN_COINCIDENCIA
+
+
+def test_alias_especifico_solo_si_alcanza(tmp_path: Path):
+    md = tmp_path / "r.md"
+    md.write_text(
+        "## Preguntas filtro\n\n"
+        "### ServiceNow\n- alias: analista, servicenow\n- respuesta: Sí\n",
+        encoding="utf-8",
+    )
+    perfil_local = Perfil(md)
+
+    assert (
+        perfil_local.buscar_pregunta("¿Sos analista?").resultado
+        is Resultado.SIN_COINCIDENCIA
+    )
+    assert (
+        perfil_local.buscar_pregunta("¿Tenés experiencia con ServiceNow?").resultado
+        is Resultado.OK
+    )
+
+
+def test_telefonia_no_coincide_con_pregunta_larga_de_redes(tmp_path: Path):
+    md = tmp_path / "r.md"
+    md.write_text(
+        "## Preguntas filtro\n\n"
+        "### Experiencia en telefonía móvil (Claro)\n"
+        "- alias: telefonia, movil, claro\n"
+        "- tipo: si_no\n"
+        "- respuesta: No\n"
+        "- revisar_cada_vez: no\n",
+        encoding="utf-8",
+    )
+    perfil_local = Perfil(md)
+    larga = (
+        "tenes conocimiento de redes y cableado, hardware y software de PC, "
+        "protocolos TCP/IP, DNS. Privilegios y permisos de usuarios. AD, "
+        "servidores Windows, file server, telefonía IP, back up. Soporte de"
+    )
+    assert perfil_local.buscar_pregunta(larga).resultado is Resultado.SIN_COINCIDENCIA
+    assert (
+        perfil_local.buscar_pregunta("¿Tenés experiencia en telefonía móvil (Claro)?").resultado
+        is Resultado.OK
+    )

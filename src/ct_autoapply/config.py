@@ -29,5 +29,11 @@ class Config:
     ruta_perfil: Path = RAIZ / "data" / "perfil.md"
     ollama_url: str = "http://127.0.0.1:11434"
     modelo_local: str = "qwen3.5:9b"
+    usar_modelo_respuestas: bool = True
+    # Transcriptor local para las secciones de audio de los tests.
+    # Se puede cambiar con --asr y --asr-dir en el comando test.
+    asr_ejecutable: str = r"D:\WindowsPrograms\subtitle-app-win\src\SubtitleApp.Cli\bin\Debug\net10.0\SubtitleApp.Cli.exe"
+    asr_directorio: str = ""
+    asr_tiempo_limite: int = 180
     dir_capturas: Path = RAIZ / "data" / "capturas"
     ruta_registro: Path = RAIZ / "data" / "registro.sqlite"

@@ -229,7 +229,7 @@ def _nombres_no_respaldados(
 def validar_carta(
     texto: str,
     perfil: PerfilMd,
-    rol: str,
+    rol: str | None,
     descripcion_oferta: str,
     ids_usados: list[str],
     respuestas_texto: str = "",
@@ -241,7 +241,7 @@ def validar_carta(
         hecho = perfil.hechos.get(identificador)
         if hecho is None:
             errores.append(f"hecho desconocido: {identificador}")
-        elif hecho.rol is not None and hecho.rol != rol:
+        elif rol is not None and hecho.rol is not None and hecho.rol != rol:
             errores.append(
                 f"hecho de otro rol: {identificador} es de {hecho.rol}, no de {rol}"
             )

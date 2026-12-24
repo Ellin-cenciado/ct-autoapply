@@ -5,8 +5,7 @@ from playwright.sync_api import sync_playwright
 
 from ct_autoapply import selectores
 
-RAIZ = Path(__file__).resolve().parents[2]
-LISTADO = RAIZ / "Trabajo de it en Córdoba _ Empleo Argentina.html"
+LISTADO = Path(__file__).parent / "fixtures" / "listado.html"
 DETALLE = Path(__file__).parent / "fixtures" / "detalle_postularme.html"
 OI = "9B421414CB492F4A61373E686DCF3405"
 

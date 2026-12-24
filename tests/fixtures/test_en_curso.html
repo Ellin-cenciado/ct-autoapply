@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Bolsa de trabajo, Portal del empleo</title>
+</head>
+<body>
+  <h1 class="header_block title_m mb0_m">Test Inglés</h1>
+  <section class="box p30 p15_r">
+    <div class="js_fixed header_test">
+      <div class="w_40 tc tl_r">
+        <p class="fs12 f_i mb5">Tiempo disponible</p>
+        <p id="countDownDate" class="timer">
+          <span id="minTimer">58</span><span>:</span><span id="secTimer">43</span>
+        </p>
+      </div>
+      <div class="w_40 tc vb w_100r">
+        <div class="w_50 fr w_100r">
+          <span class="display_block fw_b mb5">40%</span>
+          <div class="progress_bar"><span style="width: 40%" class="bg_ok"></span></div>
+        </div>
+      </div>
+    </div>
+    <form action="/candidate/quiz/nextpage" id="LevelForm" method="post">
+      <div class="w_70 w_100r">
+        <p class="mb20 fs16">Reading PART 1</p>
+        <div class="mb20">
+          Samantha is 23 years old and lives in London with her two flatmates.
+        </div>
+
+        <div class="field_radio">
+          <label class="fs16">Samantha lives in the centre of London</label>
+          <div class="group" data-item-answer="2">
+            <input type="hidden" name="QuizAnswers[0].ListQuizAnswerQuestions.index" value="q1">
+            <label class="radio mb10">
+              <input id="r1t" name="QuizAnswers[0].ListQuizAnswerQuestions[q1].IdQuestionOptionEncrypted" type="radio" value="VAL_T1">
+              <span class="input" data-item-checked=""></span>
+              <span>True</span>
+            </label>
+            <label class="radio mb10">
+              <input id="r1f" name="QuizAnswers[0].ListQuizAnswerQuestions[q1].IdQuestionOptionEncrypted" type="radio" value="VAL_F1">
+              <span class="input" data-item-checked=""></span>
+              <span>False</span>
+            </label>
+            <label data-error-question="" class="hide field-validation-error"></label>
+          </div>
+        </div>
+
+        <div class="field_radio">
+          <label class="fs16">She hopes to live in another country</label>
+          <div class="group" data-item-answer="2">
+            <label class="radio mb10">
+              <input id="r2t" name="QuizAnswers[1].ListQuizAnswerQuestions[q2].IdQuestionOptionEncrypted" type="radio" value="VAL_T2">
+              <span class="input" data-item-checked=""></span>
+              <span>True</span>
+            </label>
+            <label class="radio mb10">
+              <input id="r2f" name="QuizAnswers[1].ListQuizAnswerQuestions[q2].IdQuestionOptionEncrypted" type="radio" value="VAL_F2">
+              <span class="input" data-item-checked=""></span>
+              <span>False</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field_checkbox">
+          <label class="fs16">Elegí todas las opciones correctas</label>
+          <div class="group" data-item-answer="3">
+            <label class="checkbox mb10">
+              <input name="QuizAnswers[2].Multiple" type="checkbox" value="M1">
+              <span>Uno</span>
+            </label>
+            <label class="checkbox mb10">
+              <input name="QuizAnswers[2].Multiple" type="checkbox" value="M2">
+              <span>Dos</span>
+            </label>
+            <label class="checkbox mb10">
+              <input name="QuizAnswers[2].Multiple" type="checkbox" value="M3">
+              <span>Tres</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field_textarea">
+          <label class="fs16">Escribí una frase en inglés</label>
+          <div class="group" data-item-answer="1">
+            <textarea placeholder="Escribe tu respuesta aquí"></textarea>
+          </div>
+        </div>
+
+        <div class="pt30 bt1 tc pt15_r">
+          <input id="btnNext" type="button" value="Siguiente" onclick="levelQuiz.InvalidForm();" class="b_primary new w_20 w_100r">
+        </div>
+      </div>
+    </form>
+  </section>
+  <script>
+    window.__enviado = false;
+    const levelQuiz = { InvalidForm() { window.__enviado = true; } };
+  </script>
+</body>
+</html>

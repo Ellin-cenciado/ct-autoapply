@@ -94,6 +94,18 @@ def test_id_de_otro_rol_es_error(tmp_path: Path):
     assert any("otro rol" in error for error in errores)
 
 
+def test_rol_sin_clasificar_permite_hechos_de_cualquier_perfil(tmp_path: Path):
+    errores = validar_carta(
+        CARTA_VALIDA,
+        _perfil(tmp_path),
+        None,
+        DESCRIPCION_SOPORTE,
+        ["SOP-01", "DEV-01"],
+    )
+
+    assert errores == []
+
+
 def test_id_comun_se_permite_en_cualquier_rol(tmp_path: Path):
     errores = validar_carta(
         CARTA_VALIDA,
@@ -213,7 +225,10 @@ def test_clasificar_rol_sin_coincidencias_devuelve_none():
 
 
 def test_perfil_real_tiene_hechos_esperados():
-    perfil = cargar_perfil(Config().ruta_perfil)
+    ruta = Config().ruta_perfil
+    if not ruta.exists():
+        ruta = Path(__file__).resolve().parents[1] / "data" / "perfil.example.md"
+    perfil = cargar_perfil(ruta)
 
     for identificador in ("EXP-01", "DEV-01", "SOP-01", "DAT-02"):
         assert identificador in perfil.hechos

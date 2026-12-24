@@ -6,6 +6,30 @@ from pathlib import Path
 
 SECCION_PREGUNTAS = "Preguntas filtro"
 
+ALIAS_DEBILES = frozenset(
+    {
+        "analista",
+        "anos",
+        "basico",
+        "cuantos",
+        "experiencia",
+        "herramienta",
+        "horario",
+        "mesa",
+        "nivel",
+        "previa",
+        "previo",
+        "puesto",
+        "similares",
+        "soporte",
+        "tecnico",
+        "telefonia",
+        "trabajo",
+        "usuario",
+        "usuarios",
+    }
+)
+
 
 def puesto_corto(titulo: str) -> str:
     corto = re.split(r"\s+/\s+| – | - ", titulo, maxsplit=1)[0].strip()
@@ -121,7 +145,14 @@ class Perfil:
         for entrada in self.entradas:
             if entrada.seccion != SECCION_PREGUNTAS:
                 continue
-            puntaje = sum(1 for alias in entrada.alias if f" {alias} " in texto)
+            puntaje = 0
+            for alias in entrada.alias:
+                if f" {alias} " not in texto:
+                    continue
+                if " " in alias:
+                    puntaje += 2
+                elif alias not in ALIAS_DEBILES:
+                    puntaje += 1
             if puntaje:
                 puntajes.append((puntaje, entrada))
         if not puntajes:

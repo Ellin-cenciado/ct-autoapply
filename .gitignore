@@ -1,5 +1,6 @@
 # Entorno y cachés
 .venv/
+chrome/
 __pycache__/
 *.pyc
 *.pyo
